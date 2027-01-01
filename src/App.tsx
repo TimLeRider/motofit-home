@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Haptics } from '@capacitor/haptics'
 import { KeepAwake } from '@capacitor-community/keep-awake'
+import Mannequin from './Mannequin'
 import { EXERCISES, Exercise, FOCUS, Focus } from './exercises'
 import { Data, DEFAULT, Step, load, save, schedule, buildSession, nextFocus, thisWeek, streak, nextReminder } from './logic'
 
@@ -48,6 +49,7 @@ function Player({ steps, data, quit, finish }: { steps: Step[]; data: Data; quit
     <progress value={i} max={steps.length} />
     <h1>{resting ? 'Repos' : s.ex.name}</h1>
     <p>{resting ? `Ensuite : ${shown.ex.name} ${shown.label}` : s.label}</p>
+    <Mannequin name={shown.ex.name} mirror={shown.label === 'côté droit'} paused={paused} />
     <div className="board" aria-live="off">{timed ? left : s.amount}<small>{timed ? 'secondes' : 'répétitions'}</small></div>
     {timed
       ? <button className="go" onClick={() => setPaused(!paused)}>{paused ? 'Reprendre' : 'Pause'}</button>
@@ -55,6 +57,12 @@ function Player({ steps, data, quit, finish }: { steps: Step[]; data: Data; quit
     <div className="row"><button onClick={next}>Passer</button><button onClick={finish}>Terminer</button><button onClick={quit}>Abandonner</button></div>
     <details key={shown.ex.name}><summary>Comment faire</summary><HowTo ex={shown.ex} /></details>
   </main>
+}
+
+function Item({ ex }: { ex: Exercise }) {
+  const [open, setOpen] = useState(false)
+  return <details onToggle={e => setOpen(e.currentTarget.open)}><summary>{ex.name}<small>{FOCUS[ex.focus]}</small></summary>
+    {open && <><Mannequin name={ex.name} /><HowTo ex={ex} /></>}</details>
 }
 
 const DAYS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']
@@ -92,12 +100,18 @@ export default function App() {
   const focus = nextFocus(data)
   return <main>
     {tab === 'home' && <>
-      <h1>MotoFit Home</h1>
-      <div className="board">{thisWeek(data)}/{data.days.length}<small>séances cette semaine</small></div>
-      <p>Semaines réussies d'affilée : {streak(data)}<br />Prochain rappel : {notif ? nextReminder(data) : 'notifications désactivées'}</p>
-      <h2>Séance du jour : {FOCUS[focus]}</h2>
-      <p>Environ {data.duration} min, sans matériel.</p>
-      <button className="go" onClick={() => setSession(buildSession(data, focus))}>Démarrer la séance</button>
+      <header><h1>MotoFit Home</h1><p>Prêt pour la piste ?</p></header>
+      <section className="card hero">
+        <p>Séance du jour, environ {data.duration} min</p>
+        <h2>{FOCUS[focus]}</h2>
+        <button className="go" onClick={() => setSession(buildSession(data, focus))}>Démarrer la séance</button>
+      </section>
+      <section className="card">
+        <h2>{thisWeek(data)} sur {data.days.length} séances cette semaine</h2>
+        <div className="dots">{data.days.map((d, n) => <i key={d} className={n < thisWeek(data) ? 'on' : ''} />)}</div>
+        <p>Semaines réussies d'affilée : {streak(data)}<br />Prochain rappel : {notif ? nextReminder(data) : 'notifications désactivées'}</p>
+      </section>
+      <h2>Autre séance</h2>
       <div className="row">{(['core', 'legs', 'grip'] as const).filter(f => f !== focus).map(f =>
         <button key={f} onClick={() => setSession(buildSession(data, f))}>{FOCUS[f]}</button>)}</div>
     </>}
@@ -105,10 +119,11 @@ export default function App() {
       <h1>Exercices</h1>
       <div className="row">{(['all', 'core', 'legs', 'grip', 'neck'] as const).map(f =>
         <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>{f === 'all' ? 'Tous' : FOCUS[f]}</button>)}</div>
-      {EXERCISES.filter(e => filter === 'all' || e.focus === filter).map(e => <details key={e.name}><summary>{e.name}</summary><HowTo ex={e} /></details>)}
+      {EXERCISES.filter(e => filter === 'all' || e.focus === filter).map(e => <Item key={e.name} ex={e} />)}
     </>}
     {tab === 'set' && <>
       <h1>Réglages</h1>
+      <p>Version 1.0.1</p>
       <Settings data={data} set={set} />
       <h2>Minuteur</h2>
       <div className="row"><button aria-pressed={data.sound} onClick={() => set({ sound: !data.sound })}>Son</button>
